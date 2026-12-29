@@ -41,7 +41,7 @@ canvas{display:block;width:100%;max-width:480px;margin:auto;aspect-ratio:1;backg
 
 <section class="card" id="drawp" hidden>
 <div class="row"><button id="pen" aria-pressed="true">Pen</button><button id="era" aria-pressed="false">Eraser</button><button id="fill" aria-pressed="false">Fill</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
-<label>Brush size<input type="range" id="size" min="8" max="50" value="20"></label>
+<label>Brush size: <b id="sv">1.5</b> mm<input type="range" id="size" min="1" max="4" step="0.5" value="1.5" autocomplete="off"></label>
 <div id="disc"><canvas id="draw" width="480" height="480" aria-label="Drawing area, a 36 mm circle"></canvas><svg viewBox="0 0 480 480" aria-hidden="true"><path fill-rule="evenodd" d="M-1-1H481V481H-1ZM240 10a230 230 0 1 0 .1 0Z"/><circle cx="240" cy="240" r="230"/></svg></div>
 <p style="text-align:center">The circle is 36 mm across. Your design prints at the size you see.</p>
 <div class="row" style="margin-top:10px"><input type="text" id="who" placeholder="Nickname or number" maxlength="30" aria-label="Nickname or number" autocomplete="off"><button type="button" class="go" id="csave">Save to cloud</button></div>
@@ -204,11 +204,12 @@ let last=null;
 function flood(x,y){const im=dx.getImageData(0,0,N,N),d=im.data,st=[[x|0,y|0]];
  while(st.length){const[a,b]=st.pop();if(a<0||b<0||a>=N||b>=N)continue;const i=(b*N+a)*4;if(d[i]<128)continue;d[i]=d[i+1]=d[i+2]=0;st.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}
  dx.putImageData(im,0,0)}
-function line(a,b){dx.strokeStyle=tool==='era'?'#fff':'#000';dx.lineWidth=+$('size').value;dx.lineCap=dx.lineJoin='round';dx.beginPath();dx.moveTo(...a);dx.lineTo(b[0]+.01,b[1]);dx.stroke()}
+function line(a,b){dx.strokeStyle=tool==='era'?'#fff':'#000';dx.lineWidth=+$('size').value/MM;dx.lineCap=dx.lineJoin='round';dx.beginPath();dx.moveTo(...a);dx.lineTo(b[0]+.01,b[1]);dx.stroke()}
 draw.onpointerdown=e=>{e.preventDefault();snap();const p=at(e);if(tool==='fill'){flood(...p);return refresh()}draw.setPointerCapture(e.pointerId);last=p;line(p,p)};
 draw.onpointermove=e=>{if(!last)return;const p=at(e);line(last,p);last=p};
 draw.onpointerup=draw.onpointercancel=()=>{if(last){last=null;refresh()}};
 for(const id of['pen','era','fill'])$(id).onclick=()=>{tool=id;for(const o of['pen','era','fill'])$(o).setAttribute('aria-pressed',o===id)};
+$('size').oninput=()=>{$('sv').textContent=$('size').value};
 $('undo').onclick=()=>{const p=hist.pop();if(p){dx.putImageData(p,0,0);refresh()}};
 $('clear').onclick=()=>{snap();white();refresh()};
 
