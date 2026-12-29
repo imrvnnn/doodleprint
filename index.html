@@ -41,6 +41,8 @@ canvas{display:block;width:100%;max-width:480px;margin:auto;aspect-ratio:1;backg
 
 <section class="card" id="drawp" hidden>
 <div class="row"><button id="pen" aria-pressed="true">Pen</button><button id="era" aria-pressed="false">Eraser</button><button id="fill" aria-pressed="false">Fill</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
+<div class="row" role="group" aria-label="Shapes"><button type="button" id="sline" aria-pressed="false">Line</button><button type="button" id="rect" aria-pressed="false">Rectangle</button><button type="button" id="circ" aria-pressed="false">Circle</button><button type="button" id="tri" aria-pressed="false">Triangle</button><button type="button" id="star" aria-pressed="false">Star</button></div>
+<p id="hint" style="font-size:14px"></p>
 <label>Brush size: <b id="sv">1.5</b> mm<input type="range" id="size" min="1" max="4" step="0.5" value="1.5" autocomplete="off"></label>
 <div id="disc"><canvas id="draw" width="480" height="480" aria-label="Drawing area, a 36 mm circle"></canvas><canvas id="loose" width="480" height="480" aria-hidden="true"></canvas><svg viewBox="0 0 480 480" aria-hidden="true"><path fill-rule="evenodd" d="M-1-1H481V481H-1ZM240 10a230 230 0 1 0 .1 0Z"/><circle cx="240" cy="240" r="230"/></svg></div>
 <p id="ring" role="status"></p>
@@ -220,10 +222,30 @@ function flood(x,y){const im=dx.getImageData(0,0,N,N),d=im.data,st=[[x|0,y|0]];
  while(st.length){const[a,b]=st.pop();if(a<0||b<0||a>=N||b>=N)continue;const i=(b*N+a)*4;if(d[i]<128)continue;d[i]=d[i+1]=d[i+2]=0;st.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}
  dx.putImageData(im,0,0)}
 function line(a,b){dx.strokeStyle=tool==='era'?'#fff':'#000';dx.lineWidth=+$('size').value/MM;dx.lineCap=dx.lineJoin='round';dx.beginPath();dx.moveTo(...a);dx.lineTo(b[0]+.01,b[1]);dx.stroke()}
-draw.onpointerdown=e=>{e.preventDefault();snap();const p=at(e);if(tool==='fill'){flood(...p);return refresh()}draw.setPointerCapture(e.pointerId);last=p;line(p,p)};
-draw.onpointermove=e=>{if(!last)return;const p=at(e);line(last,p);last=p};
-draw.onpointerup=draw.onpointercancel=()=>{if(last){last=null;refresh()}};
-for(const id of['pen','era','fill'])$(id).onclick=()=>{tool=id;for(const o of['pen','era','fill'])$(o).setAttribute('aria-pressed',o===id)};
+/* shapes: drag to size them; the picture underneath is restored on every move */
+const SHAPES={sline:'Drag from one end of the line to the other.',rect:'Drag from one corner to the opposite corner.',circ:'Start at the centre and drag outwards.',tri:'Drag from one corner of its box to the other.',star:'Start at the centre and drag to the tip.'};
+let from=null,under=null;
+function shapeTo(a,p){
+ dx.putImageData(under,0,0);
+ dx.strokeStyle='#000';dx.lineWidth=+$('size').value/MM;dx.lineCap=dx.lineJoin='round';dx.beginPath();
+ const[x,y]=a,[X,Y]=p,r=Math.hypot(X-x,Y-y);
+ if(tool==='sline'){dx.moveTo(x,y);dx.lineTo(X,Y)}
+ else if(tool==='rect')dx.rect(x,y,X-x,Y-y);
+ else if(tool==='circ')dx.arc(x,y,r,0,7);
+ else if(tool==='tri'){dx.moveTo((x+X)/2,y);dx.lineTo(X,Y);dx.lineTo(x,Y);dx.closePath()}
+ else{const t=Math.atan2(Y-y,X-x);for(let i=0;i<10;i++){const q=i%2?r*.42:r,g=t+i*Math.PI/5;dx[i?'lineTo':'moveTo'](x+q*Math.cos(g),y+q*Math.sin(g))}dx.closePath()}
+ dx.stroke()}
+const finish=()=>{if(last||from){last=from=null;refresh()}};
+draw.onpointerdown=e=>{e.preventDefault();if(last||from)return;const p=at(e);
+ if(tool==='fill'){snap();flood(...p);return refresh()}
+ draw.setPointerCapture(e.pointerId);
+ if(SHAPES[tool]){snap();under=hist[hist.length-1];from=p;return}
+ snap();last=p;line(p,p)};
+draw.onpointermove=e=>{const p=at(e);if(from)shapeTo(from,p);else if(last){line(last,p);last=p}};
+draw.onpointerup=e=>{if(from){const p=at(e);if(Math.hypot(p[0]-from[0],p[1]-from[1])<8){dx.putImageData(under,0,0);hist.pop()}else shapeTo(from,p)}finish()};
+draw.onpointercancel=()=>{if(from){dx.putImageData(under,0,0);hist.pop()}finish()};
+const TOOLS=['pen','era','fill',...Object.keys(SHAPES)];
+for(const id of TOOLS)$(id).onclick=()=>{tool=id;for(const o of TOOLS)$(o).setAttribute('aria-pressed',o===id);$('hint').textContent=SHAPES[id]||''};
 $('size').oninput=()=>{$('sv').textContent=$('size').value};
 $('undo').onclick=()=>{const p=hist.pop();if(p){dx.putImageData(p,0,0);refresh()}};
 $('clear').onclick=()=>{snap();white();refresh()};
