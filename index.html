@@ -17,7 +17,7 @@ button{cursor:pointer}button[aria-pressed=true],button.go{background:var(--acc);
 input[type=search]{width:100%}input[type=range]{accent-color:var(--acc);width:100%}
 label{display:block;margin:8px 0;font-size:14px}
 #sf{flex-wrap:nowrap}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:320px;overflow:auto;margin-top:10px}
-#grid button{aspect-ratio:1;padding:4px;background:#fff}#grid canvas{border:0}#disc{position:relative;max-width:480px;margin:auto}#disc canvas{border:0}#disc svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#disc path{fill:var(--card)}#disc circle{fill:none;stroke:var(--acc);stroke-width:4}#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}#gallery figure{margin:0;text-align:center;font-size:13px;overflow-wrap:anywhere}#gallery img{width:100%;background:#fff;display:block}#gallery figure button{padding:4px 8px;font-size:13px}#gallery figure>button:first-child{padding:2px;width:100%}#icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:320px;overflow:auto;margin-top:10px}#icons button{aspect-ratio:1;padding:10px}#icons svg{width:100%;height:100%;fill:currentColor}#icons button[aria-pressed=true]{outline:3px solid var(--ink)}#grid button.bad{opacity:.5}#grid button[aria-pressed=true]{outline:4px solid var(--acc)}
+#grid button{aspect-ratio:1;padding:4px;background:#fff}#grid canvas{border:0}#disc{position:relative;max-width:480px;margin:auto}#disc canvas{border:0}#disc #loose{position:absolute;inset:0;height:100%;background:none;pointer-events:none}#ring{text-align:center;font-weight:600;color:var(--ink)}#ring.warn{color:#d32f2f}@media(prefers-color-scheme:dark){#ring.warn{color:#ff8a80}}#disc svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#disc path{fill:var(--card)}#disc circle{fill:none;stroke:var(--acc);stroke-width:4}#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}#gallery figure{margin:0;text-align:center;font-size:13px;overflow-wrap:anywhere}#gallery img{width:100%;background:#fff;display:block}#gallery figure button{padding:4px 8px;font-size:13px}#gallery figure>button:first-child{padding:2px;width:100%}#icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:320px;overflow:auto;margin-top:10px}#icons button{aspect-ratio:1;padding:10px}#icons svg{width:100%;height:100%;fill:currentColor}#icons button[aria-pressed=true]{outline:3px solid var(--ink)}#grid button.bad{opacity:.5}#grid button[aria-pressed=true]{outline:4px solid var(--acc)}
 canvas{display:block;width:100%;max-width:480px;margin:auto;aspect-ratio:1;background:#fff;border:1px solid var(--line);border-radius:10px}
 #draw{touch-action:none;cursor:crosshair}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
@@ -42,7 +42,8 @@ canvas{display:block;width:100%;max-width:480px;margin:auto;aspect-ratio:1;backg
 <section class="card" id="drawp" hidden>
 <div class="row"><button id="pen" aria-pressed="true">Pen</button><button id="era" aria-pressed="false">Eraser</button><button id="fill" aria-pressed="false">Fill</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
 <label>Brush size: <b id="sv">1.5</b> mm<input type="range" id="size" min="1" max="4" step="0.5" value="1.5" autocomplete="off"></label>
-<div id="disc"><canvas id="draw" width="480" height="480" aria-label="Drawing area, a 36 mm circle"></canvas><svg viewBox="0 0 480 480" aria-hidden="true"><path fill-rule="evenodd" d="M-1-1H481V481H-1ZM240 10a230 230 0 1 0 .1 0Z"/><circle cx="240" cy="240" r="230"/></svg></div>
+<div id="disc"><canvas id="draw" width="480" height="480" aria-label="Drawing area, a 36 mm circle"></canvas><canvas id="loose" width="480" height="480" aria-hidden="true"></canvas><svg viewBox="0 0 480 480" aria-hidden="true"><path fill-rule="evenodd" d="M-1-1H481V481H-1ZM240 10a230 230 0 1 0 .1 0Z"/><circle cx="240" cy="240" r="230"/></svg></div>
+<p id="ring" role="status"></p>
 <p style="text-align:center">The circle is 36 mm across. Your design prints at the size you see.</p>
 <div class="row" style="margin-top:10px"><input type="text" id="who" placeholder="Nickname or number" maxlength="30" aria-label="Nickname or number" autocomplete="off"><button type="button" class="go" id="csave">Save to cloud</button></div>
 <p id="cmsg" role="status"></p>
@@ -181,6 +182,15 @@ function stl(){
  return buf}
 
 /* preview */
+/* connected parts that never reach the edge of the circle would float inside the ring */
+function floating(m){
+ const seen=new Uint8Array(N*N),out=new Uint8Array(N*N);let count=0;
+ for(let i=0;i<N*N;i++){if(!m[i]||seen[i])continue;const st=[i],cells=[];let touches=false;seen[i]=1;
+  while(st.length){const j=st.pop();cells.push(j);if(Math.hypot(j%N-240,(j/N|0)-240)>=R-3)touches=true;
+   for(const k of[j-1,j+1,j-N,j+N])if(m[k]&&!seen[k]){seen[k]=1;st.push(k)}}
+  if(!touches&&cells.length>=12){count++;for(const j of cells)out[j]=1}}
+ return{count,out}}
+function paintLoose(ctx,out){for(let i=0;i<N*N;i++)if(out[i]){ctx.fillStyle='#e53935';ctx.fillRect(i%N,i/N|0,1,1)}}
 function refresh(){
  const m=tab==='drawp'?inCircle(darkMask(draw,128)):tab==='icon'?iconMask:imgMask;
  $('adjust').hidden=tab!=='image'||!upload;
@@ -195,7 +205,12 @@ function refresh(){
  $('msg').textContent=!shape?({icon:'Tap an icon to start.',image:'Add a picture to start.',drawp:'Draw something to start.'})[tab]
   :parts>1?`Heads up: this prints as ${parts} separate pieces.`:'Ready to print.';
  $('save').disabled=$('savesvg').disabled=!shape;$('mmv').textContent=$('mm').value;$('hv').textContent=$('h').value;$('bv').textContent=$('base').value;$('bl').hidden=!$('plate').checked;$('mml').hidden=tab==='drawp';
- if(tab==='drawp'){x.strokeStyle='#8a93ad';x.lineWidth=3;x.beginPath();x.arc(240,240,R,0,7);x.stroke()}}
+ if(tab==='drawp'){
+  const lx=$('loose').getContext('2d');lx.clearRect(0,0,N,N);let loose=0;
+  if(shape){const f=floating($('plate').checked?inCircle(grow(m,14)):m);loose=f.count;paintLoose(lx,f.out);paintLoose(x,f.out)}
+  const t=!shape?'':loose?`${loose} red ${loose>1?'parts are':'part is'} floating. Join ${loose>1?'them':'it'} to the edge of the circle.`:'Everything is joined to the ring.';
+  $('ring').textContent=t;$('ring').className=loose?'warn':'';if(shape)$('msg').textContent=loose?t:'Ready to print.';
+  x.strokeStyle='#8a93ad';x.lineWidth=3;x.beginPath();x.arc(240,240,R,0,7);x.stroke()}}
 
 /* drawing */
 const snap=()=>{hist.push(dx.getImageData(0,0,N,N));if(hist.length>30)hist.shift()};
@@ -263,7 +278,7 @@ findIcons();show('icon');
   if(!inCircle(darkMask(draw,128)).includes(1))return say('Draw something first.');
   $('csave').disabled=true;say('Saving…');
   try{await F.addDoc(F.collection(db,'drawings'),{name:$('who').value.trim()||'No name',png:draw.toDataURL('image/png'),created:F.serverTimestamp()});
-   say('Saved. The next person can tap Clear.');$('who').value='';if($('gallery').children.length)list()}
+   say($('ring').className?'Saved, but some parts are still floating.':'Saved. The next person can tap Clear.');$('who').value='';if($('gallery').children.length)list()}
   catch(e){say(why(e))}
   $('csave').disabled=false};
  async function list(){
