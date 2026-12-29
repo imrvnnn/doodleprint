@@ -2,11 +2,18 @@
 // 2. Copy ONLY the lines inside  firebaseConfig = { ... }
 // 3. Paste them between the braces below, replacing the "paste here" line.
 window.FIREBASE_CONFIG = {
-  apiKey: "AIzaSyB0mAuf7BxnA2tXPByjSQzSOnq95BwARTg",
-  authDomain: "doodleprint.firebaseapp.com",
-  projectId: "doodleprint",
-  storageBucket: "doodleprint.firebasestorage.app",
-  messagingSenderId: "195285447008",
-  appId: "1:195285447008:web:827c0be9e7aa3c8d6dee05",
-  measurementId: "G-G3TJMT7VKJ"
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /drawings/{id} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email_verified
+        && request.auth.token.email in [
+          'muhdimran51@gmail.com',
+          'trainer2@gmail.com',
+          'trainer3@gmail.com'
+        ];
+    }
+  }
+}
 };
