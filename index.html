@@ -17,7 +17,7 @@ button{cursor:pointer}button[aria-pressed=true],button.go{background:var(--acc);
 input[type=search]{width:100%}input[type=range]{accent-color:var(--acc);width:100%}
 label{display:block;margin:8px 0;font-size:14px}
 #sf{flex-wrap:nowrap}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:320px;overflow:auto;margin-top:10px}
-#grid button{aspect-ratio:1;padding:4px;background:#fff}#grid canvas{border:0}#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}#gallery figure{margin:0;text-align:center;font-size:13px;overflow-wrap:anywhere}#gallery img{width:100%;background:#fff;display:block}#gallery figure button{padding:4px 8px;font-size:13px}#gallery figure>button:first-child{padding:2px;width:100%}#icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:320px;overflow:auto;margin-top:10px}#icons button{aspect-ratio:1;padding:10px}#icons svg{width:100%;height:100%;fill:currentColor}#icons button[aria-pressed=true]{outline:3px solid var(--ink)}#grid button.bad{opacity:.5}#grid button[aria-pressed=true]{outline:4px solid var(--acc)}
+#grid button{aspect-ratio:1;padding:4px;background:#fff}#grid canvas{border:0}#disc{position:relative;max-width:480px;margin:auto}#disc canvas{border:0}#disc svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#disc path{fill:var(--card)}#disc circle{fill:none;stroke:var(--acc);stroke-width:4}#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}#gallery figure{margin:0;text-align:center;font-size:13px;overflow-wrap:anywhere}#gallery img{width:100%;background:#fff;display:block}#gallery figure button{padding:4px 8px;font-size:13px}#gallery figure>button:first-child{padding:2px;width:100%}#icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:320px;overflow:auto;margin-top:10px}#icons button{aspect-ratio:1;padding:10px}#icons svg{width:100%;height:100%;fill:currentColor}#icons button[aria-pressed=true]{outline:3px solid var(--ink)}#grid button.bad{opacity:.5}#grid button[aria-pressed=true]{outline:4px solid var(--acc)}
 canvas{display:block;width:100%;max-width:480px;margin:auto;aspect-ratio:1;background:#fff;border:1px solid var(--line);border-radius:10px}
 #draw{touch-action:none;cursor:crosshair}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
@@ -42,7 +42,8 @@ canvas{display:block;width:100%;max-width:480px;margin:auto;aspect-ratio:1;backg
 <section class="card" id="drawp" hidden>
 <div class="row"><button id="pen" aria-pressed="true">Pen</button><button id="era" aria-pressed="false">Eraser</button><button id="fill" aria-pressed="false">Fill</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
 <label>Brush size<input type="range" id="size" min="8" max="50" value="20"></label>
-<canvas id="draw" width="480" height="480" aria-label="Drawing area"></canvas>
+<div id="disc"><canvas id="draw" width="480" height="480" aria-label="Drawing area, a 36 mm circle"></canvas><svg viewBox="0 0 480 480" aria-hidden="true"><path fill-rule="evenodd" d="M-1-1H481V481H-1ZM240 10a230 230 0 1 0 .1 0Z"/><circle cx="240" cy="240" r="230"/></svg></div>
+<p style="text-align:center">The circle is 36 mm across. Your design prints at the size you see.</p>
 <div class="row" style="margin-top:10px"><input type="text" id="who" placeholder="Nickname or number" maxlength="30" aria-label="Nickname or number" autocomplete="off"><button type="button" class="go" id="csave">Save to cloud</button></div>
 <p id="cmsg" role="status"></p>
 <div class="row" style="margin-top:10px"><button type="button" id="signin">Trainer sign in</button><button type="button" id="gbtn" hidden>Show saved drawings</button><button type="button" id="signout" hidden>Sign out</button></div>
@@ -50,7 +51,7 @@ canvas{display:block;width:100%;max-width:480px;margin:auto;aspect-ratio:1;backg
 
 <section class="card"><h2>Your print</h2><div class="two">
 <canvas id="prev" width="480" height="480" aria-label="Top view of the print"></canvas>
-<div><label>Longest side: <b id="mmv"></b> mm<input type="range" id="mm" min="20" max="170" value="30"></label>
+<div><label id="mml">Longest side: <b id="mmv"></b> mm<input type="range" id="mm" min="20" max="170" value="30"></label>
 <label>Shape height: <b id="hv"></b> mm<input type="range" id="h" min="1" max="10" step="0.5" value="6"></label>
 <label><input type="checkbox" id="plate" autocomplete="off"> Add a backing plate (holds loose parts together)</label>
 <label id="bl">Plate height: <b id="bv"></b> mm<input type="range" id="base" min="1" max="4" step="0.5" value="2"></label>
@@ -166,9 +167,12 @@ function extrude(tris,ps,z0,z1,map){
   for(const r of rings){
    /* y is flipped by map, so outer rings run clockwise here; walk them reversed */
    const q=r.slice().reverse();q.forEach((a,i)=>{const b=q[(i+1)%q.length],A=[...a,z0],B=[...b,z0],C=[...b,z1],D=[...a,z1];tris.push([A,B,C],[A,C,D])})}}}
+/* drawings live in a 36 mm circle: radius R pixels on the 480 px canvas */
+const R=230,MM=36/(2*R);
+const inCircle=m=>{for(let i=0;i<m.length;i++)if(Math.hypot(i%N-240,(i/N|0)-240)>R)m[i]=0;return m};
 function stl(){
  const{art,plate}=shape,all=(plate||art).flatMap(p=>p.o),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
- const minx=Math.min(...xs),maxy=Math.max(...ys),k=+$('mm').value/Math.max(Math.max(...xs)-minx,maxy-Math.min(...ys));
+ const minx=Math.min(...xs),maxy=Math.max(...ys),k=tab==='drawp'?MM:+$('mm').value/Math.max(Math.max(...xs)-minx,maxy-Math.min(...ys));
  const map=([x,y])=>[(x-minx)*k,(maxy-y)*k],tris=[],h=+$('h').value,b=plate?+$('base').value:0;
  if(plate)extrude(tris,plate,0,b,map);
  extrude(tris,art,plate?b-.05:0,b+h,map);
@@ -178,10 +182,10 @@ function stl(){
 
 /* preview */
 function refresh(){
- const m=tab==='drawp'?darkMask(draw,128):tab==='icon'?iconMask:imgMask;
+ const m=tab==='drawp'?inCircle(darkMask(draw,128)):tab==='icon'?iconMask:imgMask;
  $('adjust').hidden=tab!=='image'||!upload;
  const art=m?polys(loops(m)):[];let plate=null;
- if(art.length&&$('plate').checked){const g=polys(loops(grow(m,14)));plate=g.filter(p=>!g.some(q=>q!==p&&inside(p.o[0],q.o))).map(p=>({o:p.o,h:[]}))}
+ if(art.length&&$('plate').checked){const g=polys(loops(tab==='drawp'?inCircle(grow(m,14)):grow(m,14)));plate=g.filter(p=>!g.some(q=>q!==p&&inside(p.o[0],q.o))).map(p=>({o:p.o,h:[]}))}
  shape=art.length?{art,plate}:null;
  const x=$('prev').getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,N,N);
  const path=ps=>{const P=new Path2D;for(const p of ps)for(const r of[p.o,...p.h]){r.forEach((v,i)=>P[i?'lineTo':'moveTo'](v[0],v[1]));P.closePath()}return P};
@@ -190,7 +194,8 @@ function refresh(){
  const parts=(plate||art).length;
  $('msg').textContent=!shape?({icon:'Tap an icon to start.',image:'Add a picture to start.',drawp:'Draw something to start.'})[tab]
   :parts>1?`Heads up: this prints as ${parts} separate pieces.`:'Ready to print.';
- $('save').disabled=$('savesvg').disabled=!shape;$('mmv').textContent=$('mm').value;$('hv').textContent=$('h').value;$('bv').textContent=$('base').value;$('bl').hidden=!$('plate').checked}
+ $('save').disabled=$('savesvg').disabled=!shape;$('mmv').textContent=$('mm').value;$('hv').textContent=$('h').value;$('bv').textContent=$('base').value;$('bl').hidden=!$('plate').checked;$('mml').hidden=tab==='drawp';
+ if(tab==='drawp'){x.strokeStyle='#8a93ad';x.lineWidth=3;x.beginPath();x.arc(240,240,R,0,7);x.stroke()}}
 
 /* drawing */
 const snap=()=>{hist.push(dx.getImageData(0,0,N,N));if(hist.length>30)hist.shift()};
@@ -214,7 +219,7 @@ for(const id of['mm','h','base','plate'])$(id).oninput=id==='plate'?refresh:()=>
 $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([stl()]));a.download='doodleprint.stl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('msg').textContent='Saved to your downloads.'};
 /* SVG: the black shape only, as vectors, sized in mm */
 $('savesvg').onclick=()=>{const rings=shape.art.flatMap(p=>[p.o,...p.h]),all=rings.flat(),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
- const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,ht=Math.max(...ys)-y,k=+$('mm').value/Math.max(w,ht);
+ const disc=tab==='drawp',x=disc?240-R:Math.min(...xs),y=disc?240-R:Math.min(...ys),w=disc?2*R:Math.max(...xs)-x,ht=disc?2*R:Math.max(...ys)-y,k=disc?MM:+$('mm').value/Math.max(w,ht);
  const d=rings.map(r=>'M'+r.map(p=>((p[0]-x)*k).toFixed(2)+' '+((p[1]-y)*k).toFixed(2)).join('L')+'Z').join('');
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${(w*k).toFixed(2)}mm" height="${(ht*k).toFixed(2)}mm" viewBox="0 0 ${(w*k).toFixed(2)} ${(ht*k).toFixed(2)}"><path fill="#000" fill-rule="evenodd" d="${d}"/></svg>`;
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download='doodleprint.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('msg').textContent='SVG saved to your downloads.'};
@@ -254,7 +259,7 @@ findIcons();show('icon');
  A.onAuthStateChanged(auth,u=>{$('signin').hidden=!!u;$('gbtn').hidden=$('signout').hidden=!u;if(!u)$('gallery').textContent=''});
  $('csave').onclick=async()=>{
   if(!auth.currentUser)return say('A trainer needs to sign in first.');
-  if(!darkMask(draw,128).includes(1))return say('Draw something first.');
+  if(!inCircle(darkMask(draw,128)).includes(1))return say('Draw something first.');
   $('csave').disabled=true;say('Saving…');
   try{await F.addDoc(F.collection(db,'drawings'),{name:$('who').value.trim()||'No name',png:draw.toDataURL('image/png'),created:F.serverTimestamp()});
    say('Saved. The next person can tap Clear.');$('who').value='';if($('gallery').children.length)list()}
